@@ -19,11 +19,9 @@ declare global {
   } | undefined;
 }
 
-// Ensure the MongoDB URI is provided at runtime.
+// Read the MongoDB URI at module level but do not throw here so importing
+// the module is safe. Validation happens when attempting to connect.
 const MONGODB_URI = process.env.MONGODB_URI;
-if (!MONGODB_URI) {
-  throw new Error('Please define the MONGODB_URI environment variable in your environment');
-}
 
 // Create or reuse the cached global object. This prevents multiple
 // connections when Next.js hot-reloads code during development.
@@ -44,12 +42,17 @@ export async function connectToDatabase(): Promise<Connection> {
     return cached.conn;
   }
 
+  // Validate the MongoDB URI when attempting to connect so importing
+  // the module doesn't throw during build or on environments where the
+  // variable isn't present until runtime.
+  if (!MONGODB_URI) {
+    throw new Error('Please define the MONGODB_URI environment variable in your environment');
+  }
+
   // If a connection attempt is already in flight, wait for it.
   if (!cached.promise) {
     // `mongoose.connect` resolves to the `mongoose` instance; map to `.connection`.
-    cached.promise = mongoose
-      .connect(MONGODB_URI!)
-      .then((m) => m.connection);
+    cached.promise = mongoose.connect(MONGODB_URI).then((m) => m.connection);
   }
 
   // Await the connection promise and cache the resulting connection.
