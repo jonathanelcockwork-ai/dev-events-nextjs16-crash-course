@@ -46,14 +46,21 @@ export async function connectToDatabase(): Promise<Connection> {
 
   // If a connection attempt is already in flight, wait for it.
   if (!cached.promise) {
-    // `mongoose.connect` resolves to the `mongoose` instance; map to `.connection`.
     cached.promise = mongoose
       .connect(MONGODB_URI!)
-      .then((m) => m.connection);
+      .then((m) => m.connection)
+      .catch((err) => {
+        cached.promise = null; // Allow retry on next call
+        throw err;
+      });
   }
 
-  // Await the connection promise and cache the resulting connection.
-  cached.conn = await cached.promise;
+  try {
+    cached.conn = await cached.promise;
+  } catch (err) {
+    cached.promise = null;
+    throw err;
+  }
   return cached.conn;
 }
 
